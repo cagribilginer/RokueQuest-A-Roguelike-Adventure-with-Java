@@ -1,433 +1,109 @@
-# 🎮 RokueQuest - A Roguelike Adventure with Java
+# RokueQuest
 
-A thrilling roguelike adventure game built entirely in Java, featuring procedurally generated dungeons, turn-based combat, character progression, and challenging enemy encounters.
+A real-time dungeon game in Java and JavaFX. Design four halls, then race the clock to find the rune hidden in each one while monsters keep spawning around you.
 
-## 🎯 Overview
+Built by a team of seven for COMP 302 (Software Engineering) at Koç University, Fall 2024.
 
-RokueQuest is a classic roguelike dungeon crawler that brings the excitement of retro gaming to modern platforms. Navigate through procedurally generated dungeons, battle fearsome monsters, collect loot, and uncover secrets in a world full of danger and adventure. With strategic turn-based combat and permadeath mechanics, every playthrough is a unique challenge.
+<p align="center">
+  <img src="docs/screenshot.jpg" width="75%" alt="A dungeon hall with the hero, a wizard, crates and a chest. The timer, lives and inventory are on the right">
+</p>
 
-## ✨ Features
+## How a game goes
 
-### 🗺️ Procedurally Generated Dungeons
-- **Dynamic Level Generation** - Each dungeon is uniquely generated every playthrough
-- **Multiple Dungeon Levels** - Progressively challenging environments
-- **Environmental Hazards** - Traps, environmental obstacles, and dangerous terrain
-- **Hidden Treasures** - Secret rooms and hidden loot waiting to be discovered
-- **Random Encounters** - Unpredictable enemy placement and encounters
+1. **Build.** Fill the halls of Earth, Air, Water and Fire with pillars, crates, chests and other objects, or let the game place them at random. The halls need at least 6, 9, 13 and 17 objects.
+2. **Search.** The rune is hidden under one of the objects. Walk next to an object and click it to look.
+3. **Escape.** Find the rune and the door to the next hall opens. Clear all four to win.
 
-### ⚔️ Combat System
-- **Turn-Based Combat** - Strategic tactical gameplay
-- **Multiple Attack Types** - Melee, ranged, and special abilities
-- **Enemy AI** - Intelligent enemies with different behaviors and strategies
-- **Boss Encounters** - Challenging unique boss battles at level ends
-- **Status Effects** - Poison, stun, bleed, and other status conditions
-- **Combat Log** - Detailed tracking of all battle events
+Each hall gives you 5 seconds per object. You start with 3 lives, and the game ends when you run out of time or lives.
 
-### 👤 Character System
-- **Character Classes** - Warrior, Rogue, Mage, and Ranger with unique abilities
-- **Experience and Leveling** - Grow stronger as you progress
-- **Skill Trees** - Develop your character with specialized abilities
-- **Equipment System** - Find, equip, and manage weapons and armor
-- **Stat Progression** - Strength, Dexterity, Intelligence, and Endurance
+## Monsters
 
-### 🎁 Loot and Rewards
-- **Random Loot Drops** - Defeat enemies to find valuable items
-- **Equipment Rarity Tiers** - Common, Uncommon, Rare, Epic, and Legendary items
-- **Potion and Consumables** - Health potions, mana potions, and special consumables
-- **Gold Currency** - Collect gold for shopping and upgrades
-- **Crafting System** - Combine items to create new equipment and potions
+A new monster appears every 8 seconds.
 
-### 🏆 Progression and Scoring
-- **Permadeath Mechanic** - Classic roguelike permanent death system
-- **Highscore Leaderboard** - Track your best runs and compete with friends
-- **Achievement System** - Unlock achievements for special accomplishments
-- **Stats Tracking** - Monitor kills, damage dealt, floors cleared, and more
-- **Difficulty Scaling** - Increasing challenge as you progress deeper
+| Monster | What it does |
+|---|---|
+| Archer | Hits you from up to 2 tiles away |
+| Fighter | Hits you when it is right next to you |
+| Wizard | Changes its behavior with the time left |
 
-### 🎨 User Interface
-- **Intuitive Controls** - Easy to learn, challenging to master
-- **Real-time Statistics** - Monitor health, mana, equipment, and inventory
-- **Inventory Management** - Organize and manage your items
-- **Detailed Info Panels** - Learn about enemies, items, and abilities
-- **Turn History** - Review previous actions and decisions
+The wizard has three moods:
 
-## 🛠️ Tech Stack
+- **More than 70% of the time left:** it keeps moving the rune to another object.
+- **Between 30% and 70%:** it can't decide, and soon disappears.
+- **Less than 30%:** it teleports you to a random tile, then disappears.
 
-- **Language:** Java
-- **Architecture:** Object-Oriented Design
-- **UI Framework:** Swing (Desktop) or JavaFX (Modern UI)
-- **Game Engine:** Custom built-in engine
-- **Data Persistence:** Serialization for saving game state
+## Enchantments
 
-## 📋 Requirements
+One appears every 12 seconds and stays for 6. Click it to collect it.
 
-- Java 8 or higher
-- JVM (Java Virtual Machine)
-- 100MB disk space
-- Windows, macOS, or Linux
+| Enchantment | Effect | Use |
+|---|---|---|
+| Extra Time | Adds 5 seconds | Right away |
+| Extra Life | Adds a life, up to 4 | Right away |
+| Reveal | Marks a 4x4 area around the rune for 10 seconds | `R` |
+| Cloak of Protection | Archers can't hurt you for 20 seconds | `P` |
+| Luring Gem | Pulls the nearest fighter one tile in the direction you choose | `B`, then a direction |
 
-## ⚙️ Installation
+The last three go into your inventory, which has 6 slots.
 
-### Clone the Repository
+## Controls
+
+| Input | Action |
+|---|---|
+| Arrow keys or `WASD` | Move |
+| Mouse click | Search an object or collect an enchantment |
+| `Esc` | Pause |
+
+You can also save a game and load it later, and set the volume of the music and the main effects separately.
+
+## Running it
+
+You need **JDK 21 or newer** and the [JavaFX SDK](https://openjfx.io) for your system. There is no Maven or Gradle build.
+
+**In an IDE:** mark `src` as the sources folder, add the JavaFX SDK as a library, and run `main.Main` with these VM options:
+
+```
+--module-path /path/to/javafx-sdk/lib --add-modules javafx.controls,javafx.media
+```
+
+**From a terminal** (macOS, Linux or Git Bash), in the root of the repository:
 
 ```bash
-git clone https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java.git
-cd RokueQuest-A-Roguelike-Adventure-with-Java
+FX=/path/to/javafx-sdk/lib
+javac --module-path "$FX" --add-modules javafx.controls,javafx.media -d out $(find src/main -name "*.java")
+java --module-path "$FX" --add-modules javafx.controls,javafx.media -cp out:src main.Main
 ```
 
-### Build the Project
+On Windows, use `"out;src"` instead of `out:src`. Run the game from the root of the repository, because it loads sounds and save files from `src/`.
 
-```bash
-# Using Maven
-mvn clean package
+The JUnit 4 tests are in `src/test`.
 
-# Or using Gradle
-gradle build
-
-# Or compile manually
-javac -d bin src/**/*.java
-```
-
-### Run the Game
-
-```bash
-# Using Maven
-mvn exec:java -Dexec.mainClass="com.rokuequest.Main"
-
-# Or using Gradle
-gradle run
-
-# Or run the JAR
-java -jar target/RokueQuest.jar
-
-# Or run compiled classes
-java -cp bin com.rokuequest.Main
-```
-
-## 🚀 Getting Started
-
-### 1. Start a New Game
-
-1. Launch the application
-2. Click **"New Game"**
-3. Select your character class:
-   - **Warrior:** High HP, strong melee attacks
-   - **Rogue:** High speed, critical strikes, evasion
-   - **Mage:** Powerful spells, mana-based abilities
-   - **Ranger:** Long-range attacks, status effects
-
-### 2. Navigate the Dungeon
-
-- **Arrow Keys** or **WASD** - Move around
-- **Space** - Interact with objects
-- **I** - Open inventory
-- **C** - Character stats
-- **Q** - Quest log
-
-### 3. Combat
-
-- **Attack enemies** - Automatically target adjacent enemies
-- **Use abilities** - Press number keys (1-9) to use abilities
-- **Use items** - Select items from inventory during combat
-- **Run away** - Attempt to escape dangerous encounters
-
-### 4. Progression
-
-- **Defeat enemies** - Gain experience and loot
-- **Level up** - Choose stat improvements or new abilities
-- **Find better equipment** - Equip stronger weapons and armor
-- **Descend deeper** - Progress to harder dungeon levels
-- **Defeat the boss** - Complete each level's final challenge
-
-## 📁 Project Structure
+## Code layout
 
 ```
-RokueQuest-A-Roguelike-Adventure-with-Java/
-├── src/
-│   ├── com/rokuequest/
-│   │   ├── Main.java              # Entry point
-│   │   ├── Game.java              # Core game loop
-│   │   ├── entities/
-│   │   │   ├── Player.java
-│   │   │   ├── Enemy.java
-│   │   │   └── Boss.java
-│   │   ├── items/
-│   │   │   ├── Item.java
-│   │   │   ├── Weapon.java
-│   │   │   ├── Armor.java
-│   │   │   └── Potion.java
-│   │   ├── dungeon/
-│   │   │   ├── Dungeon.java
-│   │   │   ├── Room.java
-│   │   │   ├── DungeonGenerator.java
-│   │   │   └── Tile.java
-│   │   ├── abilities/
-│   │   │   ├── Ability.java
-│   │   │   ├── AttackAbility.java
-│   │   │   └── SpellAbility.java
-│   │   ├── ui/
-│   │   │   ├── GameWindow.java
-│   │   │   ├── GamePanel.java
-│   │   │   └── UIManager.java
-│   │   └── utils/
-│   │       ├── Random.java
-│   │       ├── FileManager.java
-│   │       └── Constants.java
-├── resources/
-│   ├── sprites/               # Game graphics
-│   ├── sounds/                # Sound effects
-│   └── config/                # Game configuration files
-├── pom.xml                    # Maven configuration
-├── build.gradle               # Gradle configuration
-└── README.md
+src/
+├── main/
+│   ├── Main.java       # Entry point
+│   ├── controller/     # Build mode, play mode (game loop, save and load), monsters
+│   ├── model/          # Hero, monsters, wizard behaviors, enchantments, inventory
+│   ├── utils/          # Tile grid, sound effects, dialogs
+│   ├── view/           # JavaFX screens
+│   └── sounds/
+├── rokue-like_assets/  # Sprites
+├── saveFiles/          # Saved games, as plain text
+└── test/               # JUnit tests
+Requirements/           # Vision, use cases, operation contracts, glossary
+uml-diagrams/           # Class, interaction and architecture diagrams
 ```
 
-## 🎮 Game Mechanics
+The wizard's moods use the Strategy pattern: [`WizardMonster`](src/main/model/WizardMonster.java) picks a [`WizardBehavior`](src/main/model/WizardBehavior.java) from the time left. Sound goes through one shared [`SoundEffects`](src/main/utils/SoundEffects.java) instance (Singleton).
 
-### Character Classes
+## Team
 
-#### Warrior
-```
-HP: 100  | Strength: 18  | Dexterity: 10  | Intelligence: 8
-- High health pool
-- Strong melee attacks
-- Armor proficiency bonus
-- Special: Whirlwind Attack
-```
+[@cagribilginer](https://github.com/cagribilginer), [@raliyev22](https://github.com/raliyev22), [@TuranBerkeYakarer](https://github.com/TuranBerkeYakarer), [@hnadirov22](https://github.com/hnadirov22), [@EmirhanS](https://github.com/EmirhanS), [@Ialiyev22](https://github.com/Ialiyev22) and [@Osmangulen](https://github.com/Osmangulen).
 
-#### Rogue
-```
-HP: 70   | Strength: 14  | Dexterity: 18  | Intelligence: 10
-- High evasion chance
-- Critical strike bonus
-- Stealth abilities
-- Special: Shadow Clone
-```
+This is my fork of the [team repository](https://github.com/raliyev22/RokueQuest-A-Roguelike-Adventure-with-Java). I worked mostly on play mode, saving and loading, the sound system and its settings screen.
 
-#### Mage
-```
-HP: 60   | Strength: 8   | Dexterity: 12  | Intelligence: 18
-- Large mana pool
-- Powerful spells
-- Area of effect abilities
-- Special: Meteor Storm
-```
+## Credits
 
-#### Ranger
-```
-HP: 80   | Strength: 12  | Dexterity: 16  | Intelligence: 12
-- Long-range attacks
-- Status effect arrows
-- Trap abilities
-- Special: Arrow Barrage
-```
-
-### Combat System
-
-**Turn Order:** Speed-based (Dexterity stat)
-
-**Attack Roll:**
-```
-Hit Chance = Base Accuracy + (Dexterity / 10) - Enemy Defense
-Critical Chance = (Dexterity % 10) + 5
-```
-
-**Damage Calculation:**
-```
-Damage = Base Weapon Damage + (Strength / 5) + Enchantments
-Final Damage = Damage * Critical Multiplier - Enemy Armor
-```
-
-### Loot Rarities
-
-| Rarity | Color | Drop Rate | Stats |
-|--------|-------|-----------|-------|
-| Common | Gray | 60% | +1-2 Stats |
-| Uncommon | Green | 25% | +3-5 Stats |
-| Rare | Blue | 10% | +6-10 Stats |
-| Epic | Purple | 4% | +11-20 Stats |
-| Legendary | Gold | 1% | +21-50 Stats |
-
-### Dungeon Levels
-
-| Level | Difficulty | Enemies | Boss | Reward |
-|-------|-----------|---------|------|--------|
-| 1 | Easy | Goblins, Wolves | Goblin King | Iron Sword |
-| 2 | Normal | Orcs, Spiders | Spider Queen | Steel Armor |
-| 3 | Hard | Demons, Wraiths | Shadow Lord | Gold Sword |
-| 4 | Very Hard | Liches, Dragons | Ancient Dragon | Legendary Weapon |
-
-## 🎯 Abilities and Spells
-
-### Warrior Abilities
-- **Power Attack** - Deal 150% damage (cooldown: 1 turn)
-- **Shield Bash** - Stun enemy and reduce damage (cooldown: 2 turns)
-- **Whirlwind** - Attack all enemies around (cooldown: 3 turns)
-
-### Rogue Abilities
-- **Backstab** - Deal 200% damage from behind (cooldown: 1 turn)
-- **Evasion** - Dodge next attack (cooldown: 2 turns)
-- **Shadow Clone** - Create duplicate to attack (cooldown: 4 turns)
-
-### Mage Spells
-- **Fireball** - AOE fire damage (Mana cost: 15)
-- **Freeze** - Stun enemies in radius (Mana cost: 20)
-- **Meteor Storm** - Massive AOE damage (Mana cost: 50)
-
-### Ranger Abilities
-- **Multishot** - Fire multiple arrows (cooldown: 1 turn)
-- **Poison Arrow** - Apply poison status (cooldown: 2 turns)
-- **Explosive Trap** - Place damaging trap (cooldown: 2 turns)
-
-## 🧪 Testing
-
-Run the test suite:
-
-```bash
-# Using Maven
-mvn test
-
-# Using Gradle
-gradle test
-
-# Or run directly
-java -cp bin:test org.junit.runner.JUnitCore TestSuite
-```
-
-## 📊 Sample Run
-
-```
-=== RokueQuest ===
-[1] New Game
-[2] Continue
-[3] Highscores
-[4] Exit
-
-Choose: 1
-
-Select Character:
-[1] Warrior
-[2] Rogue
-[3] Mage
-[4] Ranger
-
-Choose: 2
-
-=== Level 1: Goblin Caves ===
-You have entered the dungeon!
-
-Rogue HP: 70/70 | XP: 0/100
-
-[X . . E . ]
-[. . . . . ]
-[. . @ . . ]
-[. . . . . ]
-[. . . . . ]
-
-[1] Move
-[2] Attack
-[3] Use Ability
-[4] Use Item
-[5] Stats
-
-Action: 1
-Direction: Up
-Moved to position (2, 2)
-
-A Goblin appears!
-Combat Started!
-
-Rogue uses Backstab
-Hit! 45 damage to Goblin
-Goblin is defeated!
-Loot: Iron Dagger, 50 Gold
-
-Continue...
-```
-
-## 🐛 Bug Reports
-
-Found a bug? Report it:
-
-1. Go to [Issues](https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java/issues)
-2. Click **"New Issue"**
-3. Describe the problem and how to reproduce it
-4. Include screenshots if applicable
-
-## 📧 Contact & Support
-
-For questions or support:
-
-- **Email:** [cagribilginer60@gmail.com](mailto:cagribilginer60@gmail.com)
-- **GitHub Issues:** [Report Issues](https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java/issues)
-- **GitHub Discussions:** [Start Discussion](https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java/discussions)
-
-## 🤝 Contributing
-
-We welcome contributions! To contribute:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/YourFeature`)
-3. Commit your changes (`git commit -m 'Add: YourFeature'`)
-4. Push to the branch (`git push origin feature/YourFeature`)
-5. Open a Pull Request
-
-### Contribution Ideas
-- New character classes
-- Additional abilities and spells
-- More enemy types
-- Improved dungeon generation
-- UI/UX improvements
-- Sound and music
-- Performance optimization
-
-## 📜 License
-
-This project is open source and available under the **MIT License**.
-
-See the [LICENSE](LICENSE) file for details.
-
-## 🎓 Learning Resources
-
-This project is excellent for learning:
-
-- **Object-Oriented Programming** - Class hierarchies and design patterns
-- **Game Development** - Game loops, entity management, collision detection
-- **Data Structures** - Grids, trees, and pathfinding algorithms
-- **AI Programming** - Enemy behavior and decision making
-- **File I/O** - Save/load game state
-- **UI Development** - Building interactive user interfaces with Swing/JavaFX
-- **Procedural Generation** - Creating random but coherent game content
-
-## 🙏 Acknowledgments
-
-- Inspired by classic roguelikes like Rogue, Nethack, and Dungeon Crawl
-- Built with Java for cross-platform compatibility
-- Thanks to the Java gaming community
-
-## 📈 Roadmap
-
-Planned features:
-
-- [ ] Multiplayer support
-- [ ] More character classes (Paladin, Necromancer, etc.)
-- [ ] Expanded skill trees
-- [ ] New enemy types and bosses
-- [ ] Improved graphics and animations
-- [ ] Sound effects and music
-- [ ] Mobile version
-- [ ] Online leaderboards
-- [ ] Daily challenges
-- [ ] Mod support
-
-## 🔗 Quick Links
-
-- **Repository:** https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java
-- **Issues:** https://github.com/cago8/RokueQuest-A-Roguelike-Adventure-with-Java/issues
-- **Wiki:** [Game Guide and Documentation]
-
----
-
-**Made with ❤️ by Çağrı BİLGİNER**
-
-*Venture forth, brave adventurer! Death awaits in the dungeons below! ⚔️🐉*
+The art comes from three CC0 asset packs: [16x16 Dungeon Tileset](https://0x72.itch.io/16x16-dungeon-tileset) by 0x72, [16-Bit RPG Icons](https://randallcurtis.itch.io/16-bit-rpg-icons) by RandallCurtis and [UI Inventory Assets Mini Pack](https://srtoasty.itch.io/ui-inventory-assets-mini-pack) by Sr.Toasty.
