@@ -105,7 +105,6 @@ public class MonsterManager {
         this.monsterList.add(monster);
         if (playModeView != null) {
             playModeView.createMonsterView(monster);
-            playModeView.redrawTallItems();
         }        
         // playModeView.updateMonsterPosition(monsterList.size() - 1, xPosition, yPosition);
 

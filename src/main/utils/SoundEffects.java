@@ -2,8 +2,6 @@ package main.utils;
 
 import javax.sound.sampled.*;
 
-import javafx.scene.media.AudioClip;
-
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
@@ -128,33 +126,20 @@ public class SoundEffects {
     }   
 
     public void pauseSoundEffect(String label) {
-        new Thread(() -> {
-            try {
-                // 1500 ms bekle
-                Thread.sleep(300);
-    
-                // Ses efektini durdur
-                Clip clip = soundEffects.get(label);
-                if (clip != null && clip.isRunning()) {
-                    pausedPositions.put(label, clip.getFramePosition());
-                    clip.stop();
-                    System.out.println("Sound effect paused after 1500 ms.");
-                } else {
-                    System.err.println("No sound effects playing with the specified tag: " + label);
-                }
-            } catch (InterruptedException e) {
-                System.err.println("Thread interrupted: " + e.getMessage());
-            }
-        }).start();
+        Clip clip = soundEffects.get(label);
+        if (clip != null && clip.isRunning()) {
+            pausedPositions.put(label, clip.getFramePosition());
+            clip.stop();
+        }
     }
-    
 
+    /** Continues a looping sound (the background music) from where it was paused. */
     public void resumeSoundEffect(String label) {
         Clip clip = soundEffects.get(label);
         Integer pausedPosition = pausedPositions.get(label);
         if (clip != null && pausedPosition != null) {
             clip.setFramePosition(pausedPosition);
-            clip.start();
+            clip.loop(Clip.LOOP_CONTINUOUSLY);
             pausedPositions.remove(label);  // Clear the paused position after resuming
         } else {
             System.err.println("No paused sound effects found with the specified tag: " + label);
@@ -175,25 +160,5 @@ public class SoundEffects {
             System.err.println("No sound effects found with the specified tag: " + key);
         }
         return -80.0f; // Varsayılan olarak -80 dB döndür
-    }
-    
-
-    public static void main(String[] args) throws InterruptedException {
-
-            // JavaFX başlatılması gerekiyor
-            new javafx.embed.swing.JFXPanel(); // JavaFX runtime'ı başlatır
-            
-            // Buton sesini yükle
-            String buttonSoundPath = new File("src/main/sounds/blueButtons.wav").toURI().toString();
-            AudioClip buttonSound = new AudioClip(buttonSoundPath);
-            
-            // Buton sesini çal
-            buttonSound.play();
-            System.out.println("Button sound started.");
-
-            // Sesin tamamen çalmasını bekle
-            Thread.sleep(2000); // 2 saniye bekle (buton sesinin süresine göre ayarlayın)
-
-            System.out.println("Button sound finished.");
     }
 }

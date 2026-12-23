@@ -23,7 +23,7 @@ public class MainMenuView extends Application {
     @Override
     public void start(Stage primaryStage) {
         // Main layout
-        VBox mainMenu = new VBox(20);
+        VBox mainMenu = new VBox(14);
         mainMenu.setAlignment(Pos.CENTER);
         mainMenu.setPadding(new javafx.geometry.Insets(30));
 

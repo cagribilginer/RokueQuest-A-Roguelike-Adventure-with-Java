@@ -24,6 +24,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeType;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -154,6 +155,10 @@ public class LoadMenuView extends Application{
 
 
     private void addTitleAnimation(Text title) {
+        // The background has the same colors, a dark outline keeps the title readable
+        title.setStroke(Color.BLACK);
+        title.setStrokeWidth(3);
+        title.setStrokeType(StrokeType.OUTSIDE);
         Timeline gradientAnimation = new Timeline(
             new KeyFrame(Duration.ZERO, new KeyValue(title.fillProperty(), Color.ORANGE)),
             new KeyFrame(Duration.seconds(1), new KeyValue(title.fillProperty(), Color.GOLD)),

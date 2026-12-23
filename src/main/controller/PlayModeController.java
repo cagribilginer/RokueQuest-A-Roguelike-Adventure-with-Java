@@ -12,7 +12,7 @@ import javafx.animation.KeyValue;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Application;
-import javafx.application.Platform;
+import javafx.geometry.Point2D;
 import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
@@ -40,7 +40,6 @@ public class PlayModeController extends Application {
     public static Grid airHall;
     public static Grid waterHall;
     public static Grid fireHall;
-    private Map<Enchantment, Long> enchantmentExpirationMap = new HashMap<>();
     private Rectangle revealHighlight;
 
     public Grid playModeGrid;
@@ -49,16 +48,15 @@ public class PlayModeController extends Application {
     protected HallType hallType;
     private List<Enchantment> activeEnchantments;
     private boolean luringGemActivated = false;
-    public int activeExtraTimeEnchantments = 0;
-    private boolean revealActive = false;
     private boolean gameStarted = false;
-    private long revealStartTime = 0;
-    private long revealElapsedTime = 0; // Time elapsed while the reveal is active
-    private long revealDuration = 10_000; // 10 seconds in milliseconds
-    private long revealPausedTime = 0; // Cumulative paused duration
-    private boolean revealTimerPaused = false; // Is the reveal timer paused?
+    // Effect end times are on the game clock (adjustedNow), so they stand still while the game is paused.
+    private long revealEndTime = 0;
+    private long cloakEndTime = 0;
+    private static final long REVEAL_DURATION = 10_000_000_000L; // 10 seconds in nanoseconds
+    private static final long CLOAK_DURATION = 20_000_000_000L; // 20 seconds in nanoseconds
 
     private static final long ENCHANTMENT_SPAWN_INTERVAL = 12_000_000_000L; // 12 seconds in nanoseconds
+    private static final long ENCHANTMENT_LIFETIME = 6_000_000_000L; // 6 seconds in nanoseconds
     private Inventory inventory;
     private InventoryView inventoryView;
     private long lastEnchantmentSpawnTime = 0;
@@ -67,10 +65,6 @@ public class PlayModeController extends Application {
     private boolean mouseClicked = false;
     private double mouseX;
     private double mouseY;
-    private long cloakRemainingTime = 0;
-    private Timer revealTimer = null; // Timer for the reveal effect
-
-    private Timer cloakTimer = null;
     public static double time;
     public static double totalTime;
 
@@ -92,6 +86,8 @@ public class PlayModeController extends Application {
     private long adjustedNow;
     private AnimationTimer gameLoop;
     private boolean isRunning = false;
+    private boolean isPaused = false; // Paused by the player. The loop also stops between halls and at game over.
+    private boolean hasExited = false; // The player went back to the main menu
     private SoundEffects soundPlayer = SoundEffects.getInstance(); // Singleton instance
 
     private boolean escPressedFlag = false;
@@ -99,7 +95,6 @@ public class PlayModeController extends Application {
     private long totalPausedTime = 0;
     private long lastToggleTime = 0;
     private static final long TOGGLE_DEBOUNCE_DELAY = 300_000_000L;
-    private boolean isCountdownRunning = false;
 
     private Stage primaryStage;
 
@@ -116,7 +111,10 @@ public class PlayModeController extends Application {
 
         playModeGrid = new Grid(ROW, COLUMN, tileWidth, tileHeight, topLeftXCoordinate, topLeftYCoordinate);
         activeEnchantments = new ArrayList<>();
-        lastEnchantmentSpawnTime = System.nanoTime();
+        lastEnchantmentSpawnTime = gameClock();
+        // The effects of the previous hall end with it
+        revealHighlight = null;
+        cloakEndTime = 0;
 
         if (null == this.hallType) {
             this.hallType = HallType.EARTH;
@@ -146,12 +144,16 @@ public class PlayModeController extends Application {
         }
         totalTime = time;
 
-        // Initialize hero at a random empty tile
+        // Initialize hero at a random empty tile. The lives left in the previous hall are carried over.
+        Hero previousHero = hero;
         Tile initialHeroTile = getRandomEmptyTile();
         hero = initializeHero(
                 playModeGrid.findXofTile(initialHeroTile),
                 playModeGrid.findYofTile(initialHeroTile)
         );
+        if (previousHero != null) {
+            hero.setRemaningLives(previousHero.getLiveCount());
+        }
 
         // Set hero's target to the initial tile position
         hero.targetX = initialHeroTile.getLeftSide();
@@ -173,7 +175,8 @@ public class PlayModeController extends Application {
             view.updateHeroPosition(hero.targetX, hero.targetY);
         }
 
-        // Update inventory UI to reflect current state
+        // Update the UI to reflect current state
+        view.updateHeroLife(hero.getLiveCount());
         view.updateInventoryUI(inventory.getEnchantments());
         initializeSetOnActions();
         monsterManager.setPlayModeView(view);
@@ -264,6 +267,15 @@ public class PlayModeController extends Application {
         Tile targetTile = playModeGrid.findTileWithIndex(targetX, targetY);
 
         if (currentTile != null && targetTile != null && Grid.isWalkableTile(targetTile)) {
+            // If the monster was in the middle of a step, cancel it and free the tile it was heading to
+            if (monster.movingDirection != null) {
+                Tile abandonedTile = playModeGrid.findTileUsingDirection(currentTile, monster.movingDirection);
+                if (abandonedTile != null) {
+                    abandonedTile.changeTileType('E');
+                }
+                monster.movingDirection = null;
+            }
+
             // Update the monster's attributes for movement
             monster.targetX = targetTile.getLeftSide();
             monster.targetY = targetTile.getTopSide();
@@ -283,28 +295,14 @@ public class PlayModeController extends Application {
             );
 
             // Schedule removal of the highlight after 2 seconds
-            Platform.runLater(() -> {
-                view.highlightArea(
-                        targetTile.getLeftSide(),
-                        targetTile.getTopSide(),
-                        highlightWidth,
-                        highlightHeight,
-                        false // Disable highlighting
-                );
-            });
-
-            // Remove the rectangle after a set time
-            // Schedule removal of the highlight after 2 seconds
             PauseTransition pause = new PauseTransition(Duration.seconds(2));
-            pause.setOnFinished(event -> Platform.runLater(() -> {
-                view.highlightArea(
-                        targetTile.getLeftSide(),
-                        targetTile.getTopSide(),
-                        highlightWidth,
-                        highlightHeight,
-                        false // Disable highlighting
-                );
-            }));
+            pause.setOnFinished(event -> view.highlightArea(
+                    targetTile.getLeftSide(),
+                    targetTile.getTopSide(),
+                    highlightWidth,
+                    highlightHeight,
+                    false // Disable highlighting
+            ));
             pause.play();
             playModeGrid.changeTileWithIndex(monster.posX, monster.posY, 'E'); // Clear old position
             monster.posX = targetX; // Update position
@@ -321,12 +319,17 @@ public class PlayModeController extends Application {
     }
 
     private void handleKeyPressed(KeyCode code) {
-        // Prevent any actions if the game is paused
-        if (!isRunning) {
+        // Escape also resumes, so it has to work while the game is paused
+        if (code == KeyCode.ESCAPE) {
+            if (!escPressedFlag) {
+                togglePause();
+                escPressedFlag = true;
+            }
             return;
         }
 
-        if (isCountdownRunning) {
+        // Prevent any actions if the game is paused
+        if (!isRunning) {
             return;
         }
 
@@ -363,45 +366,23 @@ public class PlayModeController extends Application {
                     rightPressed = true;
                 }
                 break;
-            case ESCAPE:
-                if (!escPressedFlag) {
-                    togglePause();
-                    escPressedFlag = true;
-                }
-                break;
             case R:
                 if (inventory.useEnchantment(Enchantment.Type.REVEAL)) {
-                    Tile runeTile = playModeGrid.findTileWithIndex(runeXCoordinate, runeYCoordinate);
-
-                    if (runeTile != null) {
-                        int tileWidth = playModeGrid.getTileWidth();
-                        int tileHeight = playModeGrid.getTileHeight();
-
-                        int xPoint = Math.max(playModeGrid.topLeftXCoordinate, runeTile.getLeftSide() - tileWidth);
-                        int yPoint = Math.max(playModeGrid.topLeftYCoordinate, runeTile.getTopSide() - tileHeight);
-
-                        Enchantment.highlightArea(xPoint, yPoint, 4 * tileWidth, 4 * tileHeight, view);
-                    }
-
+                    startReveal();
                     view.updateInventoryUI(inventory.getEnchantments());
                 }
                 break;
             case P:
                 if (inventory.useEnchantment(Enchantment.Type.CLOAK_OF_PROTECTION)) {
                     hero.setProtectedFrom(MonsterType.ARCHER); // Protect only from archers
+                    cloakEndTime = adjustedNow + CLOAK_DURATION;
                     view.updateInventoryUI(inventory.getEnchantments());
-                    new Timer().schedule(new TimerTask() {
-                        @Override
-                        public void run() {
-                            hero.removeProtectionFrom(MonsterType.ARCHER);
-                        }
-                    }, 20000); // Cloak lasts for 20 seconds
                 }
                 break;
             case B:
-                if (inventory.useEnchantment(Enchantment.Type.LURING_GEM)) {
+                // A gem that is waiting for its direction must be thrown before another one is used
+                if (!luringGemActivated && inventory.useEnchantment(Enchantment.Type.LURING_GEM)) {
                     luringGemActivated = true; // Enable direction selection
-                    handleKeyPressed(code);
                     view.updateInventoryUI(inventory.getEnchantments());
                 }
                 break;
@@ -417,9 +398,14 @@ public class PlayModeController extends Application {
         scene.setOnKeyReleased(event -> handleKeyReleased(event.getCode()));
         scene.getRoot().requestFocus();
         scene.setOnMouseClicked(event -> {
+            if (!isRunning) {
+                return; // Do not let a click made during a pause take effect later
+            }
             mouseClicked = true;
-            mouseX = event.getX();
-            mouseY = event.getY();
+            // The game is scaled to the screen, the grid is not
+            Point2D position = view.getPane().sceneToLocal(event.getSceneX(), event.getSceneY());
+            mouseX = position.getX();
+            mouseY = position.getY();
         });
         scene.getRoot().requestFocus();
     }
@@ -431,6 +417,7 @@ public class PlayModeController extends Application {
         });
 
         view.exitButton.setOnAction(e -> {
+            hasExited = true;
             stopGameLoop();
             Main mainPage = new Main();
             javafx.geometry.Rectangle2D screenBounds1 = javafx.stage.Screen.getPrimary().getVisualBounds();
@@ -465,7 +452,8 @@ public class PlayModeController extends Application {
 
 
     public void startGameLoop() {
-        if (isRunning) return;
+        // The countdown and the hall change start the loop later, by then the player may have left
+        if (isRunning || hasExited) return;
         isRunning = true;
 
         gameLoop = new AnimationTimer() {
@@ -477,18 +465,7 @@ public class PlayModeController extends Application {
                     return;
                 }
                 lastFrameTime = adjustedNow;
-                if (revealActive) {
-                    long elapsedTime = revealElapsedTime + (System.currentTimeMillis() - revealStartTime);
-                    if (elapsedTime >= revealDuration) {
-                        Platform.runLater(() -> {
-                            if (revealHighlight != null) {
-                                view.getPane().getChildren().remove(revealHighlight);
-                                revealHighlight = null;
-                            }
-                        });
-                        revealActive = false;
-                    }
-                }
+                updateEffects();
 
                 if(!gameStarted){
                     Tile initialMonsterTile = getRandomEmptyTile();
@@ -500,6 +477,7 @@ public class PlayModeController extends Application {
 
                 if (lastMonsterSpawnTime == 0) {
                     lastMonsterSpawnTime = adjustedNow-remainingMonsterSpawnTime;
+                    remainingMonsterSpawnTime = 0; // Only the hall that was loaded continues its countdown
                 }
 
                 if (time < 0) {
@@ -566,50 +544,11 @@ public class PlayModeController extends Application {
                 if (mouseClicked) {
                     if (playModeGrid.coordinatesAreInGrid(mouseX, mouseY)) {
                         Tile clickedTile = playModeGrid.findTileUsingCoordinates(mouseX, mouseY);
-                        for (Map.Entry<Enchantment, Rectangle> entry : view.getEnchantmentViews().entrySet()) {
-                            Enchantment enchantment = entry.getKey();
-                            Rectangle enchantmentView = entry.getValue();
-                            System.out.println("Mouse clicked at: (" + mouseX + ", " + mouseY + ")");
+                        for (Enchantment enchantment : activeEnchantments) {
+                            Rectangle enchantmentView = view.getEnchantmentViews().get(enchantment);
 
                             if (enchantmentView != null && enchantmentView.contains(mouseX, mouseY)) {
-                                if (!activeEnchantments.contains(enchantment)) {
-                                    System.out.println("Enchantment not active: " + enchantment.getType());
-                                    return; // Avoid double collection
-                                }
-
-                                // Clear the enchantment from the grid
-                                playModeGrid.changeTileWithIndex(enchantment.getPosX(), enchantment.getPosY(), 'E');
-
-                                // Handle specific enchantment types
-                                if (enchantment.getType() == Enchantment.Type.EXTRA_TIME) {
-                                    addTime(5); // Add time
-                                    activeExtraTimeEnchantments--; // Decrement active count
-                                    view.removeEnchantmentView(enchantment);
-                                    System.out.println("Extra time collected! Current time: " + time + " seconds.");
-                                }
-                                else if (enchantment.getType() == Enchantment.Type.EXTRA_LIFE) {
-                                    // Add an extra life to the hero
-                                    hero.increaseLives(1);
-                                    view.updateHeroLife(hero.getLiveCount());
-
-                                    // Remove the enchantment from active lists and UI
-                                    activeEnchantments.remove(enchantment);
-                                    view.removeEnchantmentView(enchantment);
-
-                                } else {
-                                    // Handle other enchantments (add to inventory)
-                                    if (inventory.addEnchantment(enchantment.getType())) {
-                                        view.updateInventoryUI(inventory.getEnchantments());
-                                        System.out.println("Enchantment collected: " + enchantment.getType());
-                                    } else {
-                                        System.out.println("Inventory full! Cannot collect more enchantments.");
-                                    }
-
-                                    // Remove the enchantment from active lists and UI
-                                    activeEnchantments.remove(enchantment);
-                                    view.removeEnchantmentView(enchantment);
-                                }
-
+                                collectEnchantment(enchantment);
                                 break; // Exit the loop after processing the enchantment
                             }
                         }
@@ -622,7 +561,6 @@ public class PlayModeController extends Application {
                             lastUpdateTime = 0;
 
                             view.showBottomWalls(playModeGrid, false);
-                            view.bottomWalls.toFront();
                             soundPlayer.playSoundEffectInThread("door");
 
                             if (hallType == HallType.FIRE) {
@@ -632,6 +570,7 @@ public class PlayModeController extends Application {
                                 gameStarted = false;
                                 soundPlayer.playSoundEffectInThread("door");
                                 new Timeline(new KeyFrame(Duration.seconds(1.75), e -> {
+                                    if (hasExited) return;
                                     startGameLoop();
                                     initializePlayMode();
                                 })).play();
@@ -642,79 +581,66 @@ public class PlayModeController extends Application {
                     mouseClicked = false; // Reset mouseClicked after processing
                 }
 
-
-                view.bottomWalls.toFront();
             }
         };
         gameLoop.start();
     }
 
     public void spawnEnchantment() {
-        if (activeExtraTimeEnchantments >= getHallObjectTiles().size()) {
-            System.out.println("Maximum Extra Time enchantments reached. Skipping spawn.");
-            return;
-        }
-
-        Enchantment enchantmentToSpawn = Enchantment.spawnRandomEnchantment(playModeGrid, adjustedNow);
-        if (enchantmentToSpawn.getType() == Enchantment.Type.EXTRA_TIME) {
-            activeExtraTimeEnchantments++; // Track active extra time enchantments
-            System.out.println("extra time spawned");
-            System.out.println(enchantmentToSpawn.getPosX());
-            System.out.println(enchantmentToSpawn.getPosY());
-        }
-
-        Tile enchantmentTile = playModeGrid.findTileWithIndex(enchantmentToSpawn.getPosX(), enchantmentToSpawn.getPosY());
-        if (enchantmentTile != null) {
-            activeEnchantments.add(enchantmentToSpawn);
-            view.addEnchantmentView(enchantmentToSpawn, enchantmentTile.getLeftSide(), enchantmentTile.getTopSide());
-            view.redrawTallItems();
-
-            long expirationDuration = 6000; // Expiration in milliseconds
-            enchantmentExpirationMap.put(enchantmentToSpawn, expirationDuration);
-
-            // Start expiration logic
-            scheduleEnchantmentExpiration(enchantmentToSpawn);
-        }
+        addEnchantmentToHall(Enchantment.spawnRandomEnchantment(playModeGrid, adjustedNow));
     }
 
-    private void scheduleEnchantmentExpiration(Enchantment enchantment) {
-        if (!enchantmentExpirationMap.containsKey(enchantment)) return;
+    private void addEnchantmentToHall(Enchantment enchantment) {
+        Tile enchantmentTile = playModeGrid.findTileWithIndex(enchantment.getPosX(), enchantment.getPosY());
+        activeEnchantments.add(enchantment);
+        view.addEnchantmentView(enchantment, enchantmentTile.getLeftSide(), enchantmentTile.getTopSide());
+    }
 
-        long remainingTime = enchantmentExpirationMap.get(enchantment);
+    private void collectEnchantment(Enchantment enchantment) {
+        removeEnchantment(enchantment);
 
-        // Use a Timeline for precise control
-        Timeline timeline = new Timeline(
-                new KeyFrame(Duration.millis(remainingTime), event -> {
-                    removeEnchantment(enchantment);
-                })
-        );
-
-        timeline.setCycleCount(1);
-
-        // Pause the timeline if the game is already paused
-        if (!isRunning) {
-            timeline.pause();
+        switch (enchantment.getType()) {
+            case EXTRA_TIME -> addTime(5);
+            case EXTRA_LIFE -> {
+                hero.increaseLives(1);
+                view.updateHeroLife(hero.getLiveCount());
+            }
+            default -> {
+                // The others go into the bag. If it is full, the enchantment is lost.
+                inventory.addEnchantment(enchantment.getType());
+                view.updateInventoryUI(inventory.getEnchantments());
+            }
         }
-
-        // Store the timeline in the enchantment object for pause/resume control
-        enchantment.setExpirationTimeline(timeline);
-
-        // Start the timeline
-        timeline.play();
     }
 
     private void removeEnchantment(Enchantment enchantment) {
         activeEnchantments.remove(enchantment);
         playModeGrid.changeTileWithIndex(enchantment.getPosX(), enchantment.getPosY(), 'E');
         view.removeEnchantmentView(enchantment);
-
-        if (enchantment.getType() == Enchantment.Type.EXTRA_TIME) {
-            activeExtraTimeEnchantments--;
-        }
-
-        enchantmentExpirationMap.remove(enchantment);
     }
 
+    /** Ends everything whose time is up on the game clock: enchantments on the floor, reveal and cloak. */
+    private void updateEffects() {
+        for (Enchantment enchantment : new ArrayList<>(activeEnchantments)) {
+            if (adjustedNow - enchantment.getSpawnTime() >= ENCHANTMENT_LIFETIME) {
+                removeEnchantment(enchantment);
+            }
+        }
+
+        if (revealHighlight != null && adjustedNow >= revealEndTime) {
+            view.getPane().getChildren().remove(revealHighlight);
+            revealHighlight = null;
+        }
+
+        if (hero.isProtectedFrom(MonsterType.ARCHER) && adjustedNow >= cloakEndTime) {
+            hero.removeProtectionFrom(MonsterType.ARCHER);
+        }
+    }
+
+    /** Time that has passed in the game, i.e. without the pauses. */
+    private long gameClock() {
+        return System.nanoTime() - totalPausedTime;
+    }
 
     private void stopGameLoop() {
         if (!isRunning) return;
@@ -732,139 +658,48 @@ public class PlayModeController extends Application {
         }
         lastToggleTime = now;
 
-        if (isRunning) {
-            // Pause the game
-            stopGameLoop();
-            view.showPauseGame();
-            soundPlayer.pauseSoundEffect("background");
-            pauseStartTime = System.nanoTime();
-
-            upPressed = false;
-            downPressed = false;
-            leftPressed = false;
-            rightPressed = false;
-
-            // Pause all active enchantments
-            for (Enchantment enchantment : activeEnchantments) {
-                if (enchantment.getExpirationTimeline() != null) {
-                    long elapsed = System.currentTimeMillis() - enchantmentExpirationMap.get(enchantment);
-                    enchantmentExpirationMap.put(enchantment, elapsed);
-                    enchantment.getExpirationTimeline().pause();
-                }
-            }
-        } else {
+        if (isPaused) {
             // Resume the game
+            isPaused = false;
             totalPausedTime += now - pauseStartTime;
             startGameLoop();
             view.hidePauseGame();
             soundPlayer.resumeSoundEffect("background");
 
             view.getScene().getRoot().requestFocus();
+        } else if (isRunning) {
+            // Pause the game
+            isPaused = true;
+            stopGameLoop();
+            view.showPauseGame();
+            soundPlayer.pauseSoundEffect("background");
+            pauseStartTime = now;
 
-            // Resume all active enchantments
-            for (Enchantment enchantment : activeEnchantments) {
-                if (enchantment.getExpirationTimeline() != null) {
-                    long remaining = enchantmentExpirationMap.get(enchantment);
-                    enchantmentExpirationMap.put(enchantment, System.currentTimeMillis() - remaining);
-                    enchantment.getExpirationTimeline().play();
-                }
-            }
+            upPressed = false;
+            downPressed = false;
+            leftPressed = false;
+            rightPressed = false;
         }
+        // Otherwise the loop is stopped for another reason (countdown, hall change, game over): nothing to pause
     }
 
+    /** Highlights a 4x4 area that contains the rune and lies within the hall. */
+    private void startReveal() {
+        int areaSize = 4;
+        int left = Math.max(0, Math.min(runeXCoordinate - 1, playModeGrid.getRowLength() - areaSize));
+        int top = Math.max(0, Math.min(runeYCoordinate - 1, playModeGrid.getColumnLength() - areaSize));
+        Tile corner = playModeGrid.findTileWithIndex(left, top);
 
+        view.getPane().getChildren().remove(revealHighlight);
+        revealHighlight = new Rectangle(corner.getLeftSide(), corner.getTopSide(),
+                areaSize * tileWidth, areaSize * tileHeight);
+        revealHighlight.setStroke(Color.GOLD);
+        revealHighlight.setStrokeWidth(3);
+        revealHighlight.setFill(Color.TRANSPARENT);
+        revealHighlight.setViewOrder(PlayModeView.EFFECT_ORDER);
+        view.getPane().getChildren().add(revealHighlight);
 
-
-    public void useReveal() {
-        if (inventory.useEnchantment(Enchantment.Type.REVEAL)) {
-            Tile runeTile = playModeGrid.findTileWithIndex(runeXCoordinate, runeYCoordinate);
-
-            if (runeTile != null) {
-                int tileWidth = playModeGrid.getTileWidth();
-                int tileHeight = playModeGrid.getTileHeight();
-
-                int xPoint = Math.max(playModeGrid.topLeftXCoordinate, runeTile.getLeftSide() - tileWidth);
-                int yPoint = Math.max(playModeGrid.topLeftYCoordinate, runeTile.getTopSide() - tileHeight);
-
-                // Create the highlight
-                revealHighlight = new Rectangle(xPoint, yPoint, 4 * tileWidth, 4 * tileHeight);
-                revealHighlight.setStroke(Color.GOLD);
-                revealHighlight.setFill(Color.TRANSPARENT);
-
-                Platform.runLater(() -> view.getPane().getChildren().add(revealHighlight));
-
-                // Start the reveal timer
-                revealActive = true;
-                revealStartTime = System.currentTimeMillis();
-                revealPausedTime = 0;
-                revealTimerPaused = false;
-
-                startRevealHighlightTimer(revealDuration);
-            }
-
-            view.updateInventoryUI(inventory.getEnchantments());
-        }
-    }
-
-
-
-    private void startRevealHighlightTimer(long duration) {
-        if (revealTimer != null) {
-            revealTimer.cancel(); // Stop any existing timer
-        }
-
-        revealTimer = new Timer();
-        revealTimer.scheduleAtFixedRate(new TimerTask() {
-            @Override
-            public void run() {
-                if (revealTimerPaused) {
-                    return; // Skip execution if the timer is paused
-                }
-
-                long elapsedTime = revealPausedTime + (System.currentTimeMillis() - revealStartTime);
-
-                if (elapsedTime >= duration) {
-                    Platform.runLater(() -> {
-                        if (revealHighlight != null) {
-                            view.getPane().getChildren().remove(revealHighlight);
-                            revealHighlight = null;
-                        }
-                        revealActive = false;
-                    });
-                    revealTimer.cancel();
-                }
-            }
-        }, 0, 100); // Check every 100 ms
-    }
-
-
-
-    public void useCloakOfProtection() {
-        Enchantment.Type type = Enchantment.Type.CLOAK_OF_PROTECTION;
-        if (inventory.useEnchantment(type)) {
-            hero.setProtectedFrom(MonsterType.ARCHER);
-            view.updateInventoryUI(inventory.getEnchantments());
-
-            // Set remaining time for the effect
-            cloakRemainingTime = 20_000; // 20 seconds in milliseconds
-
-            startCloakTimer(cloakRemainingTime);
-        }
-    }
-
-    private void startCloakTimer(long duration) {
-        if (cloakTimer != null) {
-            cloakTimer.cancel();
-        }
-
-        cloakTimer = new Timer();
-        cloakTimer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                hero.removeProtectionFrom(MonsterType.ARCHER);
-                System.out.println("Hero is no longer protected from Archer attacks.");
-            }
-        }, duration);
+        revealEndTime = adjustedNow + REVEAL_DURATION;
     }
 
     public Hero initializeHero(int xCoordinate, int yCoordinate) {
@@ -1151,7 +986,8 @@ public class PlayModeController extends Application {
         }
 
         for (Monster monster: monsterManager.monsterList) {
-            if (monster.isMoving) {
+            // A lured monster already stands on its new tile, it has no direction
+            if (monster.isMoving && monster.movingDirection != null) {
                 Tile monsterTile = resolvedGrid.findTileWithIndex(monster.posX, monster.posY);
                 Tile destinationTile = resolvedGrid.findTileUsingDirection(monsterTile, monster.movingDirection);
 
@@ -1379,6 +1215,10 @@ public class PlayModeController extends Application {
                 throw new RuntimeException("RemainingMonsterSpawnTime data missing or corrupted.");
 }
 
+            // The wizard compares the time left with the full time of the hall
+            totalTime = getHallObjectTiles().size() * hallTimeMultiplier;
+            lastEnchantmentSpawnTime = gameClock();
+
             view = new PlayModeView(playModeGrid, time, primaryStage, hallType);
 
             if (inventory == null) {inventory = new Inventory();}
@@ -1441,9 +1281,14 @@ public class PlayModeController extends Application {
                         case 'W' -> monsterType = MonsterType.WIZARD;
                     }
 
+                    Enchantment.Type enchantmentType = Enchantment.getTypeFromChar(tileType);
+                    if (enchantmentType != null) {
+                        addEnchantmentToHall(new Enchantment(enchantmentType, x, y, gameClock()));
+                    }
+
                     if (monsterType != null) {
                         // Canavarı oluştur ve ekrana çiz
-                        monsterManager.createMonster(x, y, monsterType, System.nanoTime());
+                        monsterManager.createMonster(x, y, monsterType, gameClock());
                     }
                 }
             }
@@ -1461,10 +1306,13 @@ public class PlayModeController extends Application {
             primaryStage.show();
             this.primaryStage = primaryStage;
             view.showCountdownAndStart(() -> {
-                isCountdownRunning= false;
+                // Give the enchantments on the floor their full time after the countdown
+                lastEnchantmentSpawnTime = gameClock();
+                for (Enchantment enchantment : activeEnchantments) {
+                    enchantment.setSpawnTime(gameClock());
+                }
                 startGameLoop();
             });
-            isCountdownRunning = true;
 
             System.out.println("Game loaded successfully!");
         } catch (IOException e) {
@@ -1502,6 +1350,7 @@ public class PlayModeController extends Application {
         double centerY = runeTile.getTopSide() + tileHeight / 2.0;
 
         Group particleGroup = new Group();
+        particleGroup.setViewOrder(PlayModeView.EFFECT_ORDER);
         view.getPane().getChildren().add(particleGroup);
 
         Timeline timeline = new Timeline();

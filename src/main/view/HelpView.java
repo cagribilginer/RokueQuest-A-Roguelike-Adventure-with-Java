@@ -11,6 +11,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeType;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
@@ -70,7 +71,7 @@ public class HelpView extends Application {
         buttonBox.setAlignment(Pos.CENTER);
 
         // Content box
-        VBox contentBox = new VBox(20, title, buttonBox);
+        VBox contentBox = new VBox(10, title, buttonBox);
         contentBox.setAlignment(Pos.CENTER);
 
         root.getChildren().add(contentBox);
@@ -111,6 +112,7 @@ public class HelpView extends Application {
             "-fx-background-radius: 10;"
         );
         contentBox.setAlignment(Pos.CENTER);
+        contentBox.setMaxWidth(560);
 
         // Content text
         Text content = new Text(contentText);
@@ -176,6 +178,10 @@ public class HelpView extends Application {
     }
 
     private void addTitleAnimation(Text title) {
+        // The background has the same colors, a dark outline keeps the title readable
+        title.setStroke(Color.BLACK);
+        title.setStrokeWidth(3);
+        title.setStrokeType(StrokeType.OUTSIDE);
         Timeline gradientAnimation = new Timeline(
             new KeyFrame(Duration.ZERO, new KeyValue(title.fillProperty(), Color.ORANGE)),
             new KeyFrame(Duration.seconds(1), new KeyValue(title.fillProperty(), Color.GOLD)),
@@ -219,9 +225,9 @@ public class HelpView extends Application {
     }
 
     private void showMonstersSection() {
-        showSection("Monsters", "- Archer: Shoots arrows if the hero is within 4 squares.\n" +
+        showSection("Monsters", "- Archer: Shoots arrows if the hero is within 2 squares.\n" +
                 "- Fighter: Attempts to stab the hero when adjacent.\n" +
-                "- Wizard: Teleports the rune randomly every 5 seconds.");
+                "- Wizard: Moves the rune every 3 seconds while more than 70% of the time is left. Teleports the hero when less than 30% is left.");
     }
 
     private void showEnchantmentsSection() {

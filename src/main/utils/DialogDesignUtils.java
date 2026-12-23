@@ -26,7 +26,7 @@ public class DialogDesignUtils {
             "-fx-background-color: #5A3E77; " + // Dark purple
             "-fx-font-size: 18px; " +
             "-fx-font-weight: bold; " +
-            "-fx-text-fill: white; " +
+            "-fx-text-background-color: white; " + // The label in the header takes its color from this
             "-fx-padding: 10px;"
         );
 

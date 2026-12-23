@@ -1,5 +1,8 @@
 package test;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -110,5 +113,21 @@ public class GridTest {
         if (grid.twoTilesAreNeighbours(tile12, tile21) != true) {
             throw new Exception("twoTilesAreNeighbours() function does not work properly");
         }
+    }
+
+    @Test
+    public void testFreeTilesAreConnected() {
+        Grid hall = new Grid(10, 9, 32, 32, 10, 40);
+        assertTrue(hall.freeTilesAreConnected());
+
+        // Two objects close off the top left corner
+        hall.changeTileWithIndex(1, 0, 'B');
+        assertTrue(hall.freeTilesAreConnected());
+        hall.changeTileWithIndex(0, 1, 'P');
+        assertFalse(hall.freeTilesAreConnected());
+
+        // The corner itself is not free any more
+        hall.changeTileWithIndex(0, 0, 'S');
+        assertTrue(hall.freeTilesAreConnected());
     }
 }

@@ -1,16 +1,8 @@
 package main.model;
 
-import javafx.animation.KeyFrame;
-import javafx.animation.PauseTransition;
-import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.scene.image.Image;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
-import javafx.util.Duration;
 import main.utils.Grid;
 import main.utils.Tile;
-import main.view.PlayModeView;
 
 import java.security.SecureRandom;
 public class Enchantment {
@@ -23,19 +15,12 @@ public class Enchantment {
     private int posY;
     private long spawnTime;
     private boolean isActive;
-    private Timeline expirationTimeline;
     public Enchantment(Type type, int posX, int posY, long spawnTime) {
         this.type = type;
         this.posX = posX;
         this.posY = posY;
         this.spawnTime = spawnTime;
         this.isActive = true;
-    }
-    public void setExpirationTimeline(Timeline timeline) {
-        this.expirationTimeline = timeline;
-    }
-    public Timeline getExpirationTimeline() {
-        return this.expirationTimeline;
     }
     // Getters
     public Type getType() {
@@ -52,6 +37,10 @@ public class Enchantment {
 
     public long getSpawnTime() {
         return spawnTime;
+    }
+
+    public void setSpawnTime(long spawnTime) {
+        this.spawnTime = spawnTime;
     }
 
     public boolean isActive() {
@@ -84,22 +73,18 @@ public class Enchantment {
         };
     }
 
-    public char getChar () {
-        return getChar(this.type);
+    /** Returns the enchantment that is shown with the given character on the grid, or null if there is none. */
+    public static Type getTypeFromChar(char c) {
+        for (Type type : Type.values()) {
+            if (getChar(type) == c) {
+                return type;
+            }
+        }
+        return null;
     }
 
-    // Start expiration timer and trigger the provided callback upon expiration
-    // Enchantment.java
-    public void startExpirationTimer(long durationInMillis, Runnable onExpire) {
-        Timeline timeline = new Timeline(new KeyFrame(
-                Duration.millis(durationInMillis),
-                event -> {
-                    deactivate();
-                    onExpire.run(); // UI updates directly on the JavaFX Application Thread
-                }
-        ));
-        timeline.setCycleCount(1); // Run only once
-        timeline.play();
+    public char getChar () {
+        return getChar(this.type);
     }
 
     // Spawn a random enchantment at a random empty tile on the grid
@@ -115,21 +100,6 @@ public class Enchantment {
         grid.changeTileWithIndex(posX, posY, c);
 
         return new Enchantment(type, posX, posY, spawnTime);
-    }
-
-    // Highlight a 4x4 area around the rune tile
-    public static void highlightArea(int xPoint, int yPoint, int width, int height, PlayModeView view) {
-        Rectangle highlightRectangle = new Rectangle(xPoint, yPoint, width, height);
-        highlightRectangle.setStroke(Color.GOLD); // Border color
-        highlightRectangle.setFill(Color.TRANSPARENT); // Transparent fill
-
-        // Add the rectangle to the view
-        Platform.runLater(() -> view.getPane().getChildren().add(highlightRectangle));
-
-        // Remove the rectangle after a set time
-        PauseTransition pause = new PauseTransition(Duration.seconds(10));
-        pause.setOnFinished(event -> Platform.runLater(() -> view.getPane().getChildren().remove(highlightRectangle)));
-        pause.play();
     }
 
     public static Enchantment getEnchantmentFromType(Type type) {

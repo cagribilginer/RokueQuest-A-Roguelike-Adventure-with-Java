@@ -60,6 +60,8 @@ public class SoundSettingsView extends Application {
         sliderGrid.setHgap(10);
         sliderGrid.setVgap(10);
         sliderGrid.setAlignment(Pos.CENTER);
+        sliderGrid.setMaxWidth(400);
+        sliderGrid.setStyle("-fx-background-color: rgba(0, 0, 0, 0.7); -fx-background-radius: 10;"); // The labels were lost in the background
 
         // Add sliders with labels
         addSliderToGrid("Background Music", "background", -80, 6, soundPlayer.getVolume("background"), sliderGrid, 0);

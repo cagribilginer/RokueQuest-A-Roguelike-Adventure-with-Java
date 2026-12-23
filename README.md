@@ -14,7 +14,7 @@ Built by a team of seven for COMP 302 (Software Engineering) at Koç University,
 2. **Search.** The rune is hidden under one of the objects. Walk next to an object and click it to look.
 3. **Escape.** Find the rune and the door to the next hall opens. Clear all four to win.
 
-Each hall gives you 5 seconds per object. You start with 3 lives, and the game ends when you run out of time or lives.
+Each hall gives you 5 seconds per object. You start with 3 lives that carry over from hall to hall, and the game ends when you run out of time or lives.
 
 ## Monsters
 
@@ -52,31 +52,27 @@ The last three go into your inventory, which has 6 slots.
 |---|---|
 | Arrow keys or `WASD` | Move |
 | Mouse click | Search an object or collect an enchantment |
-| `Esc` | Pause |
+| `Esc` | Pause and resume |
 
 You can also save a game and load it later, and set the volume of the music and the main effects separately.
 
 ## Running it
 
-You need **JDK 21 or newer** and the [JavaFX SDK](https://openjfx.io) for your system. There is no Maven or Gradle build.
-
-**In an IDE:** mark `src` as the sources folder, add the JavaFX SDK as a library, and run `main.Main` with these VM options:
-
-```
---module-path /path/to/javafx-sdk/lib --add-modules javafx.controls,javafx.media
-```
-
-**From a terminal** (macOS, Linux or Git Bash), in the root of the repository:
+You need **JDK 21 or newer**. The Maven wrapper downloads everything else, including JavaFX. In the root of the repository, run:
 
 ```bash
-FX=/path/to/javafx-sdk/lib
-javac --module-path "$FX" --add-modules javafx.controls,javafx.media -d out $(find src/main -name "*.java")
-java --module-path "$FX" --add-modules javafx.controls,javafx.media -cp out:src main.Main
+./mvnw javafx:run
 ```
 
-On Windows, use `"out;src"` instead of `out:src`. Run the game from the root of the repository, because it loads sounds and save files from `src/`.
+On Windows, use `.\mvnw.cmd javafx:run`.
 
-The JUnit 4 tests are in `src/test`.
+In an IDE, open the folder as a Maven project and run the `javafx:run` goal. The game loads sounds and save files from `src/`, so its working directory must be the root of the repository.
+
+To run the JUnit tests:
+
+```bash
+./mvnw test
+```
 
 ## Code layout
 
@@ -91,7 +87,7 @@ src/
 │   └── sounds/
 ├── rokue-like_assets/  # Sprites
 ├── saveFiles/          # Saved games, as plain text
-└── test/               # JUnit tests
+└── test/               # JUnit 4 tests
 Requirements/           # Vision, use cases, operation contracts, glossary
 uml-diagrams/           # Class, interaction and architecture diagrams
 ```

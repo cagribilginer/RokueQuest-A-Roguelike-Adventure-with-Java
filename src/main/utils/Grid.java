@@ -543,6 +543,42 @@ public class Grid {
         return emptyTiles;
     }
     
+    /**
+     * Checks that every tile without an object can be reached from every other one.
+     * Tiles behind tall objects ('!') count as free, because they are free in play mode.
+     * Works with indices, because in build mode the coordinates of the tiles are relative to their hall.
+     */
+    public boolean freeTilesAreConnected() {
+        int freeCount = 0;
+        int start = -1;
+        for (int i = 0; i < tileMap.size(); i++) {
+            if (!isHallObjectTile(tileMap.get(i))) {
+                freeCount++;
+                start = i;
+            }
+        }
+        if (freeCount == 0) {
+            return true;
+        }
+
+        Set<Integer> reached = new HashSet<>();
+        ArrayList<Integer> toVisit = new ArrayList<>();
+        reached.add(start);
+        toVisit.add(start);
+        while (!toVisit.isEmpty()) {
+            int current = toVisit.remove(toVisit.size() - 1);
+            int x = current % rowLength;
+            int y = current / rowLength;
+            for (Tile next : findAdjacentTilesWithIndex(x, y)) {
+                int nextIndex = tileMap.indexOf(next);
+                if (!isHallObjectTile(next) && reached.add(nextIndex)) {
+                    toVisit.add(nextIndex);
+                }
+            }
+        }
+        return reached.size() == freeCount;
+    }
+
     public static boolean isWalkableTile(Tile tile){
         if(tile == null){
             return false;
@@ -574,7 +610,7 @@ public class Grid {
     
     public static boolean isHallObjectTileType(char c) {
         if (c == 'B' || c == 'C' || c == 'D' || c == 'G' || c == 'H' || c == 'J' 
-        || c == 'K' || c == 'M' || c == 'P' || c == 'S' || c == 'T' || c == 'V'){
+        || c == 'K' || c == 'P' || c == 'S' || c == 'T' || c == 'V'){
             return true;
         }
         return false;

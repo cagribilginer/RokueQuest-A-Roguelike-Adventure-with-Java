@@ -47,14 +47,14 @@ public class BuildModeView extends Application {
 
     static final Image CHEST_IMAGE = new Image("/rokue-like_assets/Build_Mode_Chest_Full_View.png");
     static final Image Pillar_IMAGE = new Image("/rokue-like_assets/Pillar_x2_32_64.png");
-    static final Image Ladder_IMAGE = new Image("/rokue-like_assets/TileWithLadder_x2_32_32.png");
+    static final Image Ladder_IMAGE = new Image("/rokue-like_assets/Ladder_x2_32_32.png");
     static final Image BoxOnBox_IMAGE = new Image("/rokue-like_assets/BoxOnTopOfBox_x2_32_64.png");
     static final Image Cube_IMAGE = new Image("/rokue-like_assets/Cube_x2_32_32.png");
     static final Image Skull_IMAGE = new Image("/rokue-like_assets/Skull_x2_32_32.png");
 
     static final Image BOX_IMAGE = new Image("/rokue-like_assets/Box_x2_32_42.png");
     
-    static final Image CHEST = new Image("/rokue-like_assets/ChestHeart_x2_32_28.png");
+    static final Image CHEST = new Image("/rokue-like_assets/ChestHeart_x2_32_32.png");
     static final Image Exit_Button = new Image("/rokue-like_assets/ExitButton_x2_32_32.png");
     
     private HashMap<TiledHall,List<Tile>> tileMap = new HashMap<TiledHall,List<Tile>>();
@@ -102,8 +102,8 @@ public class BuildModeView extends Application {
         // Adjust the positions of the halls with vertical gaps
         setHallPosition(hall1, 150, 25);  // First row
         setHallPosition(hall2, 550, 25);  // First row
-        setHallPosition(hall3, 150, 425); // Second row with vertical gap
-        setHallPosition(hall4, 550, 425); // Second row with vertical gap
+        setHallPosition(hall3, 150, 411); // Second row with vertical gap
+        setHallPosition(hall4, 550, 411); // Second row with vertical gap
 
         // Add TiledHalls to the pane
         pane.getChildren().addAll(hall1, hall2, hall3, hall4);
@@ -264,7 +264,7 @@ public class BuildModeView extends Application {
         
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.setTitle("Build Mode Validation");
-            alert.setHeaderText("⚠️ Object Count Validation Failed");
+            alert.setHeaderText("Object Count Validation Failed");
         
             StringBuilder message = new StringBuilder();
             boolean hasError = false;
@@ -351,7 +351,7 @@ public class BuildModeView extends Application {
         createDraggableObject(objectStartX, positionsY[0], Pillar_IMAGE, root, 32, 64, halls, 'P');
         createDraggableObject(objectStartX, positionsY[1], Ladder_IMAGE, root, 32, 32, halls, 'T');
 
-        createDraggableObject(objectStartX, positionsY[2], BOX_IMAGE, root, 32, 32, halls, 'B');
+        createDraggableObject(objectStartX, positionsY[2], BOX_IMAGE, root, 32, 42, halls, 'B');
         createDraggableObject(objectStartX, positionsY[3], BoxOnBox_IMAGE, root, 32, 64, halls, 'D');
         createDraggableObject(objectStartX, positionsY[4], Cube_IMAGE, root, 32, 32, halls, 'G');
         createDraggableObject(objectStartX, positionsY[5], Skull_IMAGE, root, 32, 32, halls, 'S');
@@ -364,11 +364,17 @@ public class BuildModeView extends Application {
 
     private void clearHalls() {
         for (TiledHall hall : halls) {
-            for (Tile tile : tileMap.get(hall)){
-                tile.changeTileType('E');
-            }
-            hall.getChildren().clear();
+            clearHall(hall);
         }
+    }
+
+    private void clearHall(TiledHall hall) {
+        // Go over the whole grid, the tiles blocked by tall objects are not in the object list
+        for (Tile tile : hall.getGrid().getTileMap()){
+            tile.changeTileType('E');
+        }
+        tileMap.get(hall).clear();
+        hall.getChildren().clear();
     }
 
     private void randomCreateObjects(){
@@ -377,19 +383,19 @@ public class BuildModeView extends Application {
         clearHalls();
         for (TiledHall hall : halls){
             if (i==0) {
-                randomCreateObjectHelper(hall, 6);
+                fillHallRandomly(hall, 6);
                 i+=1;
             }
             else if (i==1) {
-                randomCreateObjectHelper(hall, 9);
+                fillHallRandomly(hall, 9);
                 i+=1;
             }
             else if (i==2) {
-                randomCreateObjectHelper(hall, 13);
+                fillHallRandomly(hall, 13);
                 i+=1;
             }
             else if (i==3) {
-                randomCreateObjectHelper(hall, 17);
+                fillHallRandomly(hall, 17);
                 i+=1;
             }
 
@@ -397,9 +403,16 @@ public class BuildModeView extends Application {
         }
     }
 
+    // Tries again if the objects cut the hall into parts, since the rune could then be out of reach.
+    private void fillHallRandomly(TiledHall hall, int neededObj) {
+        do {
+            clearHall(hall);
+            randomCreateObjectHelper(hall, neededObj);
+        } while (!hall.getGrid().freeTilesAreConnected());
+    }
+
     private void randomCreateObjectHelper(TiledHall hall, int neededObj){
         Image img;
-        int w;
         int h;
         char tileType;
         Random random = new Random();
@@ -408,61 +421,47 @@ public class BuildModeView extends Application {
             int objRand = random.nextInt(8);
             if (objRand == 0) {
                 img = Pillar_IMAGE;
-                w = 32;
                 h = 64;
                 tileType = 'P';
             }
             else if (objRand == 1){
                 img = Ladder_IMAGE;
-                w = 32;
                 h = 32;
                 tileType = 'T';
             }
             else if (objRand == 2){
                 img = BOX_IMAGE;
-                w = 32;
                 h = 32;
                 tileType = 'B';
             }
             else if (objRand == 3){
                 img = BoxOnBox_IMAGE;
-                w = 32;
                 h = 64;
                 tileType = 'D';
             }
             else if (objRand == 4){
                 img = Cube_IMAGE;
-                w = 32;
                 h = 32;
                 tileType = 'G';
             }
             else if (objRand == 5){
                 img = Skull_IMAGE;
-                w = 32;
                 h = 32;
                 tileType = 'S';
             }
             else if (objRand == 6) {
                 img = Images.IMAGE_BLUEELIXIR_x2;
-                w = 32;
                 h = 32;
                 tileType = 'V';
             } 
             else {
                 img = CHEST;
-                w = 32;
                 h = 32;
                 tileType = 'H';
             }
             Grid grid = hall.getGrid();
             Tile chosenTile = grid.getRandomEmptyTile();
-            int x = chosenTile.getLeftSide();
-            int y = chosenTile.getTopSide();
-            Boolean flag = false;
-            if (h==64) {
-                y -= 32;
-                flag = true;
-            }
+            boolean flag = h == 64;
 
 
 
@@ -471,18 +470,16 @@ public class BuildModeView extends Application {
                 tileMap.get(hall).add(chosenTile);
                 
                 if (flag) {
-                    Tile flagTile = grid.findTileUsingCoordinates(x + 16, y-16);
-                    if (flagTile!=null) {
+                    // The tile above. Not looked up by coordinates, these are relative to the hall here.
+                    int tileIndex = grid.getTileMap().indexOf(chosenTile);
+                    Tile flagTile = grid.findTileWithIndex(tileIndex % grid.getRowLength(), tileIndex / grid.getRowLength() - 1);
+                    if (flagTile!=null && flagTile.getTileType() == 'E') {
                         flagTile.changeTileType('!');
                     }
                 }
 
 
-                Rectangle targetRect = new Rectangle(w, h);
-                targetRect.setFill(new ImagePattern(img));
-                targetRect.setX(x);
-                targetRect.setY(y); 
-                hall.getChildren().add(targetRect);
+                drawObject(hall, chosenTile, img);
             }
             else {
                 j-=1;
@@ -492,6 +489,15 @@ public class BuildModeView extends Application {
     
 
     
+    /** Draws the object at its own height with its bottom on the tile. Objects further down cover the ones behind them. */
+    private void drawObject(TiledHall hall, Tile tile, Image image) {
+        double bottom = tile.getTopSide() + tileSize;
+        Rectangle object = new Rectangle(tile.getLeftSide(), bottom - image.getHeight(), tileSize, image.getHeight());
+        object.setFill(new ImagePattern(image));
+        object.setViewOrder(-bottom);
+        hall.getChildren().add(object);
+    }
+
     private void createDraggableObject(double x, double y, Image image, Pane root, double width, double height, List<TiledHall> halls, char tileType) {
         Rectangle object = new Rectangle(x, y, width, height);
         object.setFill(new ImagePattern(image));
@@ -549,25 +555,19 @@ public class BuildModeView extends Application {
 
                             if (flag){
                             Tile flagTile=grid.findTileUsingCoordinates(sceneX, sceneY-32);
-                            if(flagTile!=null){
+                            if(flagTile!=null && flagTile.getTileType() == 'E'){
                                 flagTile.changeTileType('!');
                             }
                             }
     
                             // Snap the clone to the target tile
-                            Rectangle targetRect = new Rectangle(width, height);
-                            targetRect.setFill(new ImagePattern(image));
-                            // root.getChildren().add(targetRect);
-                            targetRect.setX(targetTile.getLeftSide());
-                            targetRect.setY(targetTile.getTopSide()-adjustmentForBigObjects);    
-                            hall.getChildren().add(targetRect);
+                            drawObject(hall, targetTile, image);
     
                             snappedToTile = true;
 
                             soundPlayer.playSoundEffectInThread("putting");
                             break;
                         }
-                        showBottomWalls();
                     }
                 }
     
@@ -700,8 +700,8 @@ public class BuildModeView extends Application {
 
 		Rectangle earthWalls = new Rectangle(151, 12, 340, 200);
 		Rectangle airWalls = new Rectangle(551, 12, 340, 200);
-		Rectangle waterWalls = new Rectangle(151, 410, 340, 200);
-		Rectangle fireWalls = new Rectangle(551, 410, 340, 200);
+		Rectangle waterWalls = new Rectangle(151, 396, 340, 200);
+		Rectangle fireWalls = new Rectangle(551, 396, 340, 200);
 
 		earthWalls.setFill(earthHallImage);
 		airWalls.setFill(airHallImage);
@@ -722,8 +722,8 @@ public class BuildModeView extends Application {
 
 		Rectangle earthWalls = new Rectangle(151, 212, 340, 200);
 		Rectangle airWalls = new Rectangle(551, 212, 340, 200);
-		Rectangle waterWalls = new Rectangle(151, 610, 340, 200);
-		Rectangle fireWalls = new Rectangle(551, 610, 340, 200);
+		Rectangle waterWalls = new Rectangle(151, 596, 340, 200);
+		Rectangle fireWalls = new Rectangle(551, 596, 340, 200);
 
 		earthWalls.setFill(earthHallImage);
 		airWalls.setFill(airHallImage);
