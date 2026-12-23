@@ -4,6 +4,8 @@ A real-time dungeon game in Java and JavaFX. Design four halls, then race the cl
 
 Built by a team of seven for COMP 302 (Software Engineering) at Koç University, Fall 2024.
 
+**[Play the browser version](https://cagribilginer.github.io/rokuequest/)**, a later, new take on this game. Its code is in [rokuequest-web](https://github.com/cagribilginer/rokuequest-web).
+
 <p align="center">
   <img src="docs/screenshot.jpg" width="75%" alt="A dungeon hall with the hero, a wizard, crates and a chest. The timer, lives and inventory are on the right">
 </p>
